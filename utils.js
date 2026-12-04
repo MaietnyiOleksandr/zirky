@@ -2,7 +2,7 @@
 // UTILS  utils.js — 🔧 Утиліти
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20261204.1851';
+export const VERSION = 'v4.20261204.2023';
 
 import { state } from './state.js';
 
@@ -101,4 +101,9 @@ export function achText(ach, childId, field = 'name') {
 export function isRefundRecord(r) {
     if (!r) return false;
     return r.category === 'refund' || (r.description || r.desc || '').startsWith('↩');
+}
+
+// Витрата, за яку вже повернуто зірки (позначена refunded: true при поверненні теми)
+export function isRefundedSpend(r) {
+    return Boolean(r && r.refunded);
 }

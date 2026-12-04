@@ -2,13 +2,13 @@
 // 🏆  achievements.js — Система досягнень
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20261204.1950';
+export const VERSION = 'v4.20261204.2023';
 
 // ════════════════════════════════════════════════════════════
 
 import { state } from './state.js';
 import { ACHIEVEMENTS } from './config.js';
-import { g, achText, nowKyiv, isRefundRecord } from './utils.js';
+import { g, achText, nowKyiv, isRefundRecord, isRefundedSpend } from './utils.js';
 import { hasUnreadAchievementNotif, dismissAchievementNotifs } from './notifications.js';
 
 // Хелпер для level.desc — підтримує рядок і {boy,girl}
@@ -168,8 +168,8 @@ export function recalculateAchievements() {
             }
         }
         
-        // Витрати (для Транжира)
-        if (record.type === 'spend') {
+        // Витрати (для Транжира) — без повернених покупок
+        if (record.type === 'spend' && !isRefundedSpend(record)) {
             state.data.achievements.counters.total_spent = (state.data.achievements.counters.total_spent || 0) + record.stars;
         }
 

@@ -12,7 +12,7 @@
 //       3. Додай CSS vars у style.css (опційно)
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20261204.1853';
+export const VERSION = 'v4.20261204.2023';
 
 import { state } from './state.js';
 import { saveAppearance, saveParentAppearance, saveRecords, saveBorder, saveChildMeta } from './firebase.js';
@@ -576,6 +576,7 @@ export function buyTheme(themeId) {
     // 1. Спочатку списуємо зірки (saveRecords тригерне onValue і оновить state.data)
     const spent = spendStars(theme.price, {
         category:    'theme',
+        themeId:     theme.id,
         description: `🎨 Тема "${theme.name}"`,
         desc:        `🎨 Тема "${theme.name}"`,
     });
@@ -1149,6 +1150,15 @@ export function refundTheme(themeId) {
 
     // Запис в історію
     if (!state.data.records) state.data.records = [];
+    // Позначаємо останню неповернуту покупку цієї теми як повернену
+    const purchaseRec = [...state.data.records].reverse().find(r =>
+        r.type === 'spend' &&
+        r.category === 'theme' &&
+        !r.refunded &&
+        (r.themeId === themeId || (r.description || r.desc || '').includes(theme.name))
+    );
+    if (purchaseRec) purchaseRec.refunded = true;
+
     state.data.records.push({
         id:       Date.now(),
         date:     new Date().toISOString().split('T')[0],
