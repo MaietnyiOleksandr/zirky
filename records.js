@@ -8,7 +8,7 @@
 //   та з tasks.js при підтвердженні запиту/завдання.
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260722.1030';
+export const VERSION = 'v4.20261204.2035';
 
 import { state } from './state.js';
 import { isDoubleSubject } from './subjects.js';
@@ -16,6 +16,7 @@ import { gradeToStars } from './config.js';
 import { recalculateAchievements, checkWeeklyAchievements, checkGoalReached, giveRewardsForNewAchievements, removeRewardsForLostAchievements } from './achievements.js';
 import { saveRecords } from './firebase.js';
 import { updateUI } from './ui.js';
+import { isRefundRecord } from './utils.js';
 
 // ════════════════════════════════════════════════════════════
 // 💾  СПІЛЬНА ФУНКЦІЯ — commitRecord
@@ -86,9 +87,7 @@ export function addGradeRecord() {
     const date = document.getElementById('gradeDate').value;
     const subject = document.getElementById('subject').value;
     const grade = document.getElementById('grade').value;
-
     if (!date || !subject || !grade) { alert('❌ Заповніть всі поля!'); return; }
-
     let stars = gradeToStars[grade];
     if (isDoubleSubject(subject)) stars *= 2;
 
@@ -116,7 +115,6 @@ export function addDiagnosticWork() {
     }
 
     let stars = gradeToStars[grade];
-
     // Діагностувальна робота: ×3 для всіх, ×6 для математики
     if (isDoubleSubject(subject)) {
         stars *= 6;  // ×2 (подвійний предмет) × ×3 (діагностувальна) = ×6
@@ -144,9 +142,7 @@ export function addDiagnosticWork() {
 export function addBonusRecord() {
     const date = document.getElementById('bonusDate').value;
     const bonusType = document.getElementById('bonusType').value;
-
     if (!date || !bonusType) { alert('❌ Заповніть всі поля!'); return; }
-
     const [name, starsRaw, subcategory = '', counterKey = ''] = bonusType.split('|');
     const stars = parseInt(starsRaw);
 
@@ -184,7 +180,6 @@ export function addSpecialRecord() {
     const date = document.getElementById('specialDate').value;
     const desc = document.getElementById('specialDesc').value;
     const stars = parseInt(document.getElementById('specialStars').value);
-
     if (!date || !desc.trim() || !stars || stars < 1) { alert('❌ Заповніть всі поля!'); return; }
 
     commitRecord({
@@ -201,9 +196,33 @@ export function addSpecialRecord() {
 }
 
 export function deleteRecord(id) {
-    if (!confirm('Видалити цей запис?')) return;
     const record = state.data.records.find(r => r.id === id);
     if (!record) return;
+
+    let confirmMsg = 'Видалити цей запис?';
+    if (isRefundRecord(record)) {
+        confirmMsg =
+            `⚠️ Це запис про повернення теми (+${record.stars}⭐).\n` +
+            `Його видалення спише −${record.stars}⭐ з балансу.\n\n` +
+            `Якщо ви хочете повністю прибрати пару записів з Історії, одразу після цього видаліть відповідну покупку теми (−${record.stars}⭐).\n\n` +
+            `Продовжити видалення?`;
+    } else if (record.type === 'spend' && record.category === 'theme') {
+        if (record.refunded) {
+            confirmMsg =
+                `⚠️ Цю тему вже було повернуто.\n` +
+                `Видалення лише запису покупки додасть на баланс зайві +${record.stars}⭐.\n\n` +
+                `Щоб прибрати обидва записи без зміни балансу, спочатку видаліть «↩ Повернення теми», а вже потім — покупку.\n\n` +
+                `Все одно видалити цей запис?`;
+        } else {
+            confirmMsg =
+                `⚠️ Це запис про покупку теми (−${record.stars}⭐).\n` +
+                `Видалення з Історії поверне +${record.stars}⭐ на баланс, але НЕ прибере тему зі списку куплених.\n\n` +
+                `Щоб правильно повернути тему, скористайтесь кнопкою ↩ у розділі «Опції → Теми оформлення».\n\n` +
+                `Все одно видалити запис?`;
+        }
+    }
+
+    if (!confirm(confirmMsg)) return;
 
     if (record.type === 'earn') state.data.balance = Number(state.data.balance) - record.stars;
     else state.data.balance = Number(state.data.balance) + record.stars;
@@ -241,5 +260,4 @@ export function deleteRecord(id) {
 }
 
 // Відображення
-
 // Мапа емоджі для предметів

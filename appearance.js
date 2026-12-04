@@ -12,7 +12,7 @@
 //       3. Додай CSS vars у style.css (опційно)
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20261204.2023';
+export const VERSION = 'v4.20261204.2035';
 
 import { state } from './state.js';
 import { saveAppearance, saveParentAppearance, saveRecords, saveBorder, saveChildMeta } from './firebase.js';
@@ -1181,7 +1181,7 @@ export function refundTheme(themeId) {
         saveAppearance();
         renderThemeShop();
         import('./ui.js').then(m => m.updateUI());
-        alert(`✅ Тему "${theme.name}" повернуто.\n+${theme.price}⭐ повернуто на рахунок.`);
+        alert(`✅ Тему "${theme.name}" повернуто.\n+${theme.price}⭐ повернуто на рахунок.\n\nСтатистика та графіки скориговані автоматично — записи в Історії видаляти не потрібно.`);
     });
 }
 
