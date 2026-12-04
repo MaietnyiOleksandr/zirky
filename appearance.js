@@ -12,7 +12,7 @@
 //       3. Додай CSS vars у style.css (опційно)
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260630.1153';
+export const VERSION = 'v4.20261204.1820';
 
 import { state } from './state.js';
 import { saveAppearance, saveParentAppearance, saveRecords, saveBorder, saveChildMeta } from './firebase.js';
@@ -573,21 +573,23 @@ export function buyTheme(themeId) {
 
     if (!confirm(`Купити тему "${theme.name}" за ${theme.price}⭐?`)) return;
 
-    // Додаємо тему в owned дитячого профілю
-    state.data.appearance.child.owned.push(themeId);
-
-    // spendStars: списує зірки, додає запис, recalculate + giveRewards, saveData, updateUI
-    spendStars(theme.price, {
+    // 1. Спочатку списуємо зірки (saveRecords тригерне onValue і оновить state.data)
+    const spent = spendStars(theme.price, {
         category:    'theme',
         description: `🎨 Тема "${theme.name}"`,
         desc:        `🎨 Тема "${theme.name}"`,
     });
+    if (!spent) return;
 
-    // activateTheme робить перерендер магазину + кастомізації
+    // 2. Тепер додаємо тему в owned (вже після onValue, тому нічого не затреться)
+    _ensureAppearance();
+    if (!state.data.appearance.child.owned.includes(themeId)) {
+        state.data.appearance.child.owned.push(themeId);
+    }
+    saveAppearance();
+
+    // 3. Активуємо тему та перемальовуємо магазин і кастомізацію
     activateTheme(themeId);
-
-    // Оновлюємо баланс у header
-    import('./ui.js').then(m => m.updateUI());
 
     alert(`✅ Тема "${theme.name}" куплена і активована!`);
 }
@@ -1142,9 +1144,6 @@ export function refundTheme(themeId) {
 
     if (!confirm(`Повернути тему "${theme.name}"?\n\nНа рахунок буде повернуто: +${theme.price}⭐\nТема зникне зі списку куплених.`)) return;
 
-    // Видаляємо з owned
-    state.data.appearance.child.owned = owned.filter(id => id !== themeId);
-
     // Повертаємо зірки
     state.data.balance = (state.data.balance || 0) + theme.price;
 
@@ -1166,6 +1165,10 @@ export function refundTheme(themeId) {
         recalculateAchievements();
         giveRewardsForNewAchievements(levelsBefore);
         saveRecords();
+        // Зберігаємо оновлений список owned після того, як saveRecords() відпрацював
+        _ensureAppearance();
+        state.data.appearance.child.owned = state.data.appearance.child.owned.filter(id => id !== themeId);
+        saveAppearance();
         renderThemeShop();
         import('./ui.js').then(m => m.updateUI());
         alert(`✅ Тему "${theme.name}" повернуто.\n+${theme.price}⭐ повернуто на рахунок.`);
