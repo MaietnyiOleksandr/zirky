@@ -3,10 +3,10 @@
 //     Етап 1: Фундамент — структура + Firebase
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260705.1257';
+export const VERSION = 'v4.20261204.1856';
 
 import { state }    from './state.js';
-import { nowKyiv }  from './utils.js';
+import { nowKyiv, isRefundRecord}  from './utils.js';
 import { CHANGELOG } from './changelog.js';
 import { getFeedbackItems } from './feedback.js';
 import { db as _fbDb } from './firebase.js';
@@ -397,7 +397,12 @@ export function generateNotifications() {
     const records  = Array.isArray(state.data.records)
         ? state.data.records
         : Object.values(state.data.records || {});
-    const earnRecs = records.filter(r => r.type === 'earn' && r.category !== 'achievement');
+    const earnRecs = records.filter(r =>
+        r.type === 'earn' &&
+        r.category !== 'achievement' &&
+        r.category !== 'correction' &&
+        !isRefundRecord(r)
+    );
     const balance  = state.data.balance || 0;
 
     // ── 1. Changelog ─────────────────────────────────────

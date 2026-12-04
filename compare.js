@@ -4,11 +4,12 @@
 //     по всіх дітях та порівняльні графіки.
 // ════════════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20261001.2207';
+export const VERSION = 'v4.20261204.2001';
 
 import { state } from './state.js';
 import { db } from './firebase.js';
 import { buildSummaryStats } from './stats.js';
+import { isRefundRecord } from './utils.js';
 import { get, ref } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 
 // ── Локальний кеш даних дітей для порівняння ──────────────
@@ -198,7 +199,7 @@ function _buildCompareChart(childIds, children, buckets) {
         const color = meta.color || COLORS[idx % COLORS.length];
         const points = buckets.map(bucket => ({
             label: bucket.label,
-            earned: recordsInRange(data.records, bucket).filter(r => r.type === 'earn' && r.category !== 'correction').reduce((sum, r) => sum + r.stars, 0),
+            earned: recordsInRange(data.records, bucket).filter(r => r.type === 'earn' && r.category !== 'correction' && !isRefundRecord(r)).reduce((sum, r) => sum + r.stars, 0),
         }));
         return { childId, name: meta.name || childId, color, points };
     }).filter(Boolean);
@@ -329,6 +330,6 @@ function compareAverage(records, range, now = new Date()) {
     // Календарні дні не залежать від переходу на літній час.
     const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
     const days = Math.max(1, day(end) - day(start) + (end === now ? 1 : 0));
-    const earned = records.filter(r => r.type === 'earn' && r.category !== 'correction').reduce((sum, r) => sum + r.stars, 0);
+    const earned = records.filter(r => r.type === 'earn' && r.category !== 'correction' && !isRefundRecord(r)).reduce((sum, r) => sum + r.stars, 0);
     return Math.round(earned / Math.max(1, days / 7));
 }

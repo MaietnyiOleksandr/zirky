@@ -2,13 +2,13 @@
 // 🏆  achievements.js — Система досягнень
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260722.1030';
+export const VERSION = 'v4.20261204.1950';
 
 // ════════════════════════════════════════════════════════════
 
 import { state } from './state.js';
 import { ACHIEVEMENTS } from './config.js';
-import { g, achText, nowKyiv } from './utils.js';
+import { g, achText, nowKyiv, isRefundRecord } from './utils.js';
 import { hasUnreadAchievementNotif, dismissAchievementNotifs } from './notifications.js';
 
 // Хелпер для level.desc — підтримує рядок і {boy,girl}
@@ -188,7 +188,7 @@ export function recalculateAchievements() {
         );
         
         // Earning streak
-        if (record.type === 'earn' && record.category !== 'achievement') {
+        if (record.type === 'earn' && record.category !== 'achievement' && record.category !== 'correction' && !isRefundRecord(record)) {
             const recordDate = new Date(record.date);
             const recordDay = recordDate.toDateString();
             const streak = state.data.achievements.streaks.earning || { current: 0, best: 0, lastDate: null };
@@ -372,7 +372,7 @@ export function recalculateAchievements() {
             
             const weekRecords = (state.data.records || []).filter(r => {
                 const d = new Date(r.date);
-                return d >= weekStart && r.type === 'earn' && r.category !== 'achievement';
+                return d >= weekStart && r.type === 'earn' && r.category !== 'achievement' && r.category !== 'correction' && !isRefundRecord(r);
             });
             currentValue = weekRecords.reduce((sum, r) => sum + r.stars, 0);
         }
@@ -478,7 +478,7 @@ export function checkWeeklyAchievements() {
     // Рахуємо зірки за цей тиждень (без досягнень)
     const weekRecords = (state.data.records || []).filter(r => {
         const d = new Date(r.date);
-        return d >= weekStart && d <= weekEnd && r.type === 'earn' && r.category !== 'achievement';
+        return d >= weekStart && d <= weekEnd && r.type === 'earn' && r.category !== 'achievement' && r.category !== 'correction' && !isRefundRecord(r);
     });
     
     const weekStars = weekRecords.reduce((sum, r) => sum + r.stars, 0);
@@ -781,7 +781,7 @@ export function renderAchievements() {
             
             const weekRecords = (state.data.records || []).filter(r => {
                 const d = new Date(r.date);
-                return d >= weekStart && r.type === 'earn' && r.category !== 'achievement';
+                return d >= weekStart && r.type === 'earn' && r.category !== 'achievement' && r.category !== 'correction' && !isRefundRecord(r);
             });
             currentValue = weekRecords.reduce((sum, r) => sum + r.stars, 0);
             bestValue = currentValue;

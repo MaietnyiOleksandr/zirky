@@ -2,7 +2,7 @@
 // UTILS  utils.js — 🔧 Утиліти
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260607.0746';
+export const VERSION = 'v4.20261204.1851';
 
 import { state } from './state.js';
 
@@ -95,4 +95,10 @@ export function achText(ach, childId, field = 'name') {
     if (!val) return '';
     if (typeof val === 'object') return g(childId, val);
     return val;
+}
+
+// Повернення зірок (нові записи мають category === 'refund', старі — префікс '↩')
+export function isRefundRecord(r) {
+    if (!r) return false;
+    return r.category === 'refund' || (r.description || r.desc || '').startsWith('↩');
 }

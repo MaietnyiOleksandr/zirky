@@ -2,12 +2,12 @@
 // 📊  stats.js — Статистика та графіки
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260915.1837';
+export const VERSION = 'v4.20261204.2010';
 
 import { state } from './state.js';
 import { getSubjectEmoji } from './subjects.js';
 import { ACHIEVEMENTS } from './config.js';
-import { achText } from './utils.js';
+import { achText, isRefundRecord } from './utils.js';
 
 // Зчитуємо CSS змінну з поточної теми
 function cssVar(name, fallback = '') {
@@ -318,7 +318,7 @@ export function drawSubjectChart(subjectName, subjects) {
 export function renderStats() {
     updateChart();
 
-    const totalEarned  = (state.data.records||[]).filter(r=>r.type==='earn' && r.category!=='correction').reduce((s,r)=>s+r.stars,0);
+const totalEarned  = (state.data.records||[]).filter(r=>r.type==='earn' && r.category!=='correction' && !isRefundRecord(r)).reduce((s,r)=>s+r.stars,0);
     const totalSpent   = (state.data.records||[]).filter(r=>r.type==='spend' && r.category!=='correction').reduce((s,r)=>s+r.stars,0);
     const thisMonth    = new Date().getMonth();
     const recordsCount = (state.data.records||[]).filter(r=>new Date(r.date).getMonth()===thisMonth).length;
@@ -384,7 +384,7 @@ export function updateChart() {
         });
         return {
             date:   d,
-            earned: recs.filter(r=>r.type==='earn' && r.category!=='correction').reduce((s,r)=>s+r.stars,0),
+            earned: recs.filter(r=>r.type==='earn' && r.category!=='correction' && !isRefundRecord(r)).reduce((s,r)=>s+r.stars,0),
             spent:  recs.filter(r=>r.type==='spend').reduce((s,r)=>s+r.stars,0),
             label:  labelFormat(d),
         };
@@ -766,7 +766,7 @@ export function updateHeatmap() {
         if (rd.getFullYear() !== year || rd.getMonth() !== month) return;
         const d = rd.getDate();
         if (!dayStars[d]) dayStars[d] = 0;
-        if (isEarn  && r.type === 'earn')  dayStars[d] += (r.stars || 0);
+        if (isEarn  && r.type === 'earn' && r.category !== 'correction' && !isRefundRecord(r))  dayStars[d] += (r.stars || 0);
         if (!isEarn && r.type === 'spend') dayStars[d] += (r.stars || 0);
     });
 
@@ -941,7 +941,13 @@ export function checkStreakWarning() {
     friday.setDate(today.getDate() - 3);
     const fridayStr = friday.toISOString().split('T')[0];
 
-    const hadRecords    = state.data.records.some(r=>r.date.startsWith(fridayStr)&&r.type==='earn'&&r.category!=='achievement');
+    const hadRecords = state.data.records.some(r =>
+        r.date.startsWith(fridayStr) &&
+        r.type === 'earn' &&
+        r.category !== 'achievement' &&
+        r.category !== 'correction' &&
+        !isRefundRecord(r)
+    );
     const hasStreak     = (state.data.achievements.streaks.earning?.current||0) > 0;
     const freezeActive  = state.data.achievements.freezeMode?.active;
 
@@ -1079,6 +1085,7 @@ function _getEarnRecords() {
     return (state.data.records || []).filter(r => {
         if (r.type !== 'earn') return false;
         if (r.category === 'correction') return false;
+        if (isRefundRecord(r)) return false;
         if (!bounds) return true;
         const d = new Date(r.date);
         return d >= bounds.start && d <= bounds.end;
@@ -1357,7 +1364,7 @@ export function buildChartData(records, period, offset) {
         });
         return {
             date:   d,
-            earned: recs.filter(r => r.type === 'earn' && r.category !== 'correction').reduce((s, r) => s + r.stars, 0),
+            earned: recs.filter(r => r.type === 'earn' && r.category !== 'correction' && !isRefundRecord(r)).reduce((s, r) => s + r.stars, 0),
             spent:  recs.filter(r => r.type === 'spend').reduce((s, r) => s + r.stars, 0),
             label:  labelFormat(d, i),
         };
@@ -1418,7 +1425,7 @@ export function buildBalanceData(records, period, offset) {
 // Рахує загальну статистику за масивом records
 // Повертає: { totalEarned, totalSpent, currentBalance, streak, avgPerWeek }
 export function buildSummaryStats(records, achievements) {
-    const totalEarned  = records.filter(r => r.type === 'earn' && r.category !== 'correction').reduce((s, r) => s + r.stars, 0);
+    const totalEarned  = records.filter(r => r.type === 'earn' && r.category !== 'correction' && !isRefundRecord(r)).reduce((s, r) => s + r.stars, 0);
     const totalSpent   = records.filter(r => r.type === 'spend').reduce((s, r) => s + r.stars, 0);
     const balance      = achievements?.counters?._runningBalance ?? Math.max(0, totalEarned - totalSpent);
     const streak       = achievements?.streaks?.earning?.current || 0;
@@ -1426,7 +1433,7 @@ export function buildSummaryStats(records, achievements) {
     // Середнє за тиждень (останні 4 тижні)
     const fourWeeksAgo = new Date();
     fourWeeksAgo.setDate(fourWeeksAgo.getDate() - 28);
-    const recent = records.filter(r => r.type === 'earn' && r.category !== 'correction' && new Date(r.date) >= fourWeeksAgo);
+    const recent = records.filter(r => r.type === 'earn' && r.category !== 'correction' && !isRefundRecord(r) && new Date(r.date) >= fourWeeksAgo);
     const avgPerWeek = Math.round(recent.reduce((s, r) => s + r.stars, 0) / 4);
 
     return { totalEarned, totalSpent, currentBalance: balance, streak, avgPerWeek };

@@ -2,12 +2,13 @@
 // GOALS  goals.js — Goals
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260605.2208';
+export const VERSION = 'v4.20261204.2002';
 
 // ════════════════════════════════════════════════════
 
 import { state } from './state.js';
 import { saveGoalData } from './firebase.js';
+import { isRefundRecord } from './utils.js';
 
 // ════════════════════════════════════════════════════════════
 // 🎯  БЛОК: Цілі
@@ -104,7 +105,7 @@ export function renderGoal() {
     const last7Days = (state.data.records || []).filter(r => {
         const d = new Date(r.date);
         const diff = (now - d) / (1000 * 60 * 60 * 24);
-        return diff <= 7 && r.type === 'earn';
+        return diff <= 7 && r.type === 'earn' && r.category !== 'correction' && !isRefundRecord(r);
     });
     const avgPerDay = last7Days.reduce((s, r) => s + r.stars, 0) / 7;
     const remaining = Math.max(target - current, 0);

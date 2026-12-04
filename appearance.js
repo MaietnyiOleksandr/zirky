@@ -12,7 +12,7 @@
 //       3. Додай CSS vars у style.css (опційно)
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20261204.1820';
+export const VERSION = 'v4.20261204.1853';
 
 import { state } from './state.js';
 import { saveAppearance, saveParentAppearance, saveRecords, saveBorder, saveChildMeta } from './firebase.js';
@@ -1153,7 +1153,7 @@ export function refundTheme(themeId) {
         id:       Date.now(),
         date:     new Date().toISOString().split('T')[0],
         type:     'earn',
-        category: 'special',
+        category: 'refund',
         description: `↩ Повернення теми "${theme.name}"`,
         desc:        `↩ Повернення теми "${theme.name}"`,
         stars:    theme.price,
