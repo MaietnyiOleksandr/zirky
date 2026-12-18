@@ -12,7 +12,7 @@
 //       3. Додай CSS vars у style.css (опційно)
 // ════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20261204.2035';
+export const VERSION = 'v4.20261218.1116';
 
 import { state } from './state.js';
 import { saveAppearance, saveParentAppearance, saveRecords, saveBorder, saveChildMeta } from './firebase.js';
@@ -442,7 +442,10 @@ export const DEFAULT_APPEARANCE = {
 function _getProfile() {
     if (state.data.isParent) {
         // Батьківський appearance живе в state.parent.appearance
-        return state.parent.appearance || DEFAULT_APPEARANCE.parent;
+        if (!state.parent.appearance) {
+            state.parent.appearance = { active: { ...DEFAULT_ACTIVE } };
+        }
+        return state.parent.appearance;
     }
     const app = state.data.appearance || DEFAULT_APPEARANCE;
     return app.child || DEFAULT_APPEARANCE.child;
@@ -550,9 +553,9 @@ export function buyTheme(themeId) {
     const theme = THEMES.find(t => t.id === themeId);
     if (!theme) return;
 
-    // У режимі розробника — активуємо без купівлі і без збереження
-    if (_devMode) {
-        activateTheme(themeId, true);
+    // Для батьків усі теми доступні без покупки — одразу активуємо
+    if (state.data.isParent) {
+        activateTheme(themeId);
         return;
     }
 
@@ -598,21 +601,11 @@ export function buyTheme(themeId) {
 // ════════════════════════════════════════════════════
 // 🎨  АКТИВАЦІЯ ТЕМИ / КОМПОНЕНТА
 // ════════════════════════════════════════════════════
-export function activateTheme(themeId, devOnly = false) {
+export function activateTheme(themeId) {
     const theme = THEMES.find(t => t.id === themeId);
     if (!theme) return;
 
     _ensureAppearance();
-
-    // У devMode — зберігаємо в _devActive для поточного профілю
-    if (devOnly || _devMode) {
-        const role = state.data.isParent ? 'parent' : 'child';
-        _devActive[role] = { theme: themeId, ...theme.components };
-        _resetAppearanceVars();
-        _applyComponents(_devActive[role]);
-        renderThemeShop();  // ⬅ перерендер магазину/кастомізації
-        return;
-    }
 
     const profile = _getProfile();
     profile.active = { theme: themeId, ...theme.components };
@@ -623,21 +616,7 @@ export function activateTheme(themeId, devOnly = false) {
 }
 
 export function setComponent(type, id) {
-    if (!state.data.appearance) state.data.appearance = { ...DEFAULT_APPEARANCE, owned: [...DEFAULT_APPEARANCE.owned] };
-    if (!state.data.appearance.active) state.data.appearance.active = { ...DEFAULT_APPEARANCE.active };
-
     _ensureAppearance();
-
-    // У devMode — зберігаємо в _devActive для поточного профілю
-    if (_devMode) {
-        const role = state.data.isParent ? 'parent' : 'child';
-        const base = _devActive[role] || _getProfile().active || DEFAULT_ACTIVE;
-        _devActive[role] = { ...base, [type]: id, theme: 'custom' };
-        _resetAppearanceVars();
-        _applyComponents(_devActive[role]);
-        renderThemeShop();
-        return;
-    }
 
     const profile = _getProfile();
     if (!profile.active) profile.active = { ...DEFAULT_ACTIVE };
@@ -651,45 +630,10 @@ export function setComponent(type, id) {
 }
 
 // ════════════════════════════════════════════════════
-// 👀  ПРОБНИЙ РЕЖИМ (60 секунд)
+// 👀  ПРОБНИЙ РЕЖИМ (30 секунд)
 // ════════════════════════════════════════════════════
 let _previewTimer    = null;
 let _previewOriginal = null;
-let _devActive       = { child: null, parent: null };  // devMode стан для кожного профілю
-
-// ── Режим розробника — тільки в пам'яті, ніколи не зберігається ──
-let _devMode = false;
-
-export function isDevMode() { return _devMode; }
-
-export function toggleDevMode() {
-    // DevMode — тільки для батьків
-    if (!state.parent.isParent) return;
-
-    _devMode = !_devMode;
-    if (!_devMode) {
-        // Скидаємо devActive для поточного профілю і відновлюємо реальну тему
-        const role = state.data.isParent ? 'parent' : 'child';
-        _devActive[role] = null;
-        _ensureAppearance();
-        _resetAppearanceVars();
-        _applyComponents(_getProfile().active || DEFAULT_ACTIVE);
-        // Скидаємо вибрану дитину в dev-тесті рамок
-        renderBorderSection._devChildId = null;
-    }
-    renderThemeShop();
-
-    const banner = document.getElementById('devModeBanner');
-    if (_devMode && !banner) {
-        const div = document.createElement('div');
-        div.id = 'devModeBanner';
-        div.className = 'dev-mode-banner';
-        div.innerHTML = '🛠️ Режим розробника — всі теми доступні без покупки. Не зберігається у Firebase.';
-        document.body.prepend(div);
-    } else if (!_devMode && banner) {
-        banner.remove();
-    }
-}
 
 export function stopAllPreviews() {
     stopPreview(false);
@@ -861,7 +805,7 @@ export function commitPendingBorder(childId) {
     const animDef = BORDER_ANIMATIONS.find(a => a.id === newAnimation);
     const needBuy = animDef && !animDef.free
                  && !meta.border.ownedAnimations.includes(newAnimation)
-                 && !_devMode;
+                 && !state.data.isParent;
 
     if (needBuy) {
         if (cid !== state.activeChildId) {
@@ -980,21 +924,20 @@ export function renderThemeShop() {
     if (!container) return;
 
     _ensureAppearance();
-    const childProfile  = state.data.appearance.child;
-    const role = state.data.isParent ? 'parent' : 'child';
-    // owned завжди з дитячого профілю (теми купуються дитиною)
-    const owned = _devMode ? THEMES.map(t => t.id) : (childProfile.owned || ['default']);
-    // active з поточного профілю або з devActive
-    const devA  = _devActive[role];
-    const active = (devA) ? devA : (_getProfile().active || DEFAULT_ACTIVE);
-    const balance    = state.data.balance || 0;
-    const inPreview  = !!_previewTimer;
+    const isParent     = !!state.data.isParent;
+    const childProfile = state.data.appearance.child;
+    const childOwned   = childProfile.owned || ['default'];
+    // Для батьків доступні всі теми; для дитини — лише куплені
+    const owned        = isParent ? THEMES.map(t => t.id) : childOwned;
+    const active       = _getProfile().active || DEFAULT_ACTIVE;
+    const balance      = state.data.balance || 0;
 
     // ── Магазин тем ──────────────────────────────
     container.innerHTML = THEMES.map(theme => {
-        const isOwned  = owned.includes(theme.id);
-        const isActive = active.theme === theme.id;
-        const canAfford = balance >= theme.price;
+        const isChildOwned = childOwned.includes(theme.id);
+        const isOwned      = owned.includes(theme.id);
+        const isActive     = active.theme === theme.id;
+        const canAfford    = balance >= theme.price;
 
         // Міні-превʼю (4 кольори)
         const swatchHTML = theme.preview.colors.map(c =>
@@ -1002,18 +945,22 @@ export function renderThemeShop() {
         ).join('');
 
         // Кнопки
-        const isParent = !!state.data.isParent;
         let actionsHTML = '';
-        if (isOwned) {
+        if (isParent) {
+            // Батькам усі теми доступні для активації; повернення — для платних тем, куплених дитиною
+            const refundBtn = (isChildOwned && theme.price > 0)
+                ? `<button class="btn btn-refund btn-compact" onclick="window.__zRefundTheme('${theme.id}')" title="Повернути дитині ${theme.price}⭐">↩ ${theme.price}⭐</button>`
+                : '';
+            const mainBtn = isActive
+                ? `<button class="btn btn-primary btn-compact" disabled>✓ Активна</button>`
+                : `<button class="btn btn-primary btn-compact" onclick="window.__zActivateTheme('${theme.id}')">🎨 Активувати</button>`;
+            actionsHTML = `${mainBtn}${refundBtn}`;
+        } else if (isOwned) {
             if (isActive) {
                 // Активна тема — лише мітка
                 actionsHTML = `<button class="btn btn-primary btn-compact" disabled>✓ Активна</button>`;
             } else {
-                // Куплена, але не активна — активувати + (батькам) повернути
-                const refundBtn = (isParent && theme.price > 0)
-                    ? `<button class="btn btn-refund btn-compact" onclick="window.__zRefundTheme('${theme.id}')" title="Повернути ${theme.price}⭐">↩ ${theme.price}⭐</button>`
-                    : '';
-                actionsHTML = `<button class="btn btn-primary btn-compact" onclick="window.__zActivateTheme('${theme.id}')">🎨 Активувати</button>${refundBtn}`;
+                actionsHTML = `<button class="btn btn-primary btn-compact" onclick="window.__zActivateTheme('${theme.id}')">🎨 Активувати</button>`;
             }
         } else {
             actionsHTML = `
@@ -1041,7 +988,7 @@ export function renderThemeShop() {
         </div>`;
     }).join('');
 
-    // ── Кастомізація (якщо є куплені теми крім дефолту) ─
+    // ── Кастомізація (для батьків завжди, для дитини — якщо є куплені теми крім дефолту) ─
     const hasBoughtThemes = owned.some(id => id !== 'default');
     const customContainer = document.getElementById('themeCustomizeContainer');
     if (customContainer) {
@@ -1058,13 +1005,8 @@ export function renderThemeShop() {
     window.__zBuyTheme       = buyTheme;
     window.__zStartPreview   = startPreview;
     window.__zRefundTheme    = refundTheme;
-    window.__zToggleDevMode  = toggleDevMode;
 
-    // Активний стан кнопки devMode (видимість керується централізовано в ui.js)
-    const devBtn = document.getElementById('devModeBtn');
-    if (devBtn) devBtn.classList.toggle('active', _devMode);
-
-    // Секція рамки — показується лише для дитини
+    // Секція рамки — для дитини налаштування власної рамки, для батьків тест рамок
     renderBorderSection();
 }
 
@@ -1129,9 +1071,9 @@ export function refundTheme(themeId) {
         return;
     }
 
-    // Не можна повернути активну тему
-    if (state.data.appearance?.child?.active?.theme === themeId || state.data.appearance?.parent?.active?.theme === themeId) {
-        alert('❌ Не можна повернути активну тему.\nСпочатку активуйте іншу тему.');
+    // Не можна повернути тему, яка зараз активна у дитини
+    if (state.data.appearance?.child?.active?.theme === themeId) {
+        alert('❌ Не можна повернути активну тему дитини.\nСпочатку активуйте іншу тему в профілі дитини.');
         return;
     }
 
@@ -1546,15 +1488,12 @@ export function cancelBorder(childId) {
 
 // Рендерить секцію рамки в #borderSectionContainer (розділ Теми).
 // Для дитини — повні налаштування рамки.
-// Для батька в devMode — тест рамок без збереження.
+// Для батька — тест рамок для профілів дітей.
 export function renderBorderSection() {
     const container = document.getElementById('borderSectionContainer');
     if (!container) return;
 
     if (state.data.isParent) {
-        // Батько бачить блок тільки у devMode
-        if (!_devMode) { container.innerHTML = ''; return; }
-
         const children = state.parent.children || {};
         const childIds = Object.keys(children);
         if (!childIds.length) { container.innerHTML = ''; return; }
@@ -1578,6 +1517,7 @@ export function renderBorderSection() {
                 <div class="border-dev-tabs">${tabs}</div>
                 ${_renderBorderBlock(selectedId)}
             </div>`;
+        _addSnakesToActiveBtns(selectedId);
 
         window.__zBorderDevSelect = (childId) => {
             renderBorderSection._devChildId = childId;

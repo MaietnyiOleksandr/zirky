@@ -11,7 +11,7 @@
 //   Жодних розкиданих .style.display = ... по інших модулях.
 // ════════════════════════════════════════════════════════════
 
-export const VERSION = 'v4.20260624.1200';
+export const VERSION = 'v4.20261218.1116';
 
 import { state } from './state.js';
 import { buildSubjectSelects } from './subjects.js';
@@ -40,8 +40,7 @@ const PROFILE_VISIBILITY = [
     { id: 'scheduleSubjectsBtnWrap',          show: 'parent'                  },
     { id: 'scheduleParentBtns',               show: 'parent', display: 'flex' },
 
-    // Теми — кнопка режиму розробника
-    { id: 'devModeBlock',                     show: 'parent'                  },
+    // Батьківські блоки
     { id: 'activityBtn',                      show: 'parent'                  },
     { id: 'compareSectionWrap',               show: 'parent'                  },
 
